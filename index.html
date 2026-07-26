@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Toca·Fitas — Tocador de MP3</title>
+<meta name="description" content="Tocador de MP3 nostálgico em formato fita cassete, com texturas sonoras de vinil e fita.">
+<meta name="theme-color" content="#1c1714">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Space+Grotesk:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js" defer></script>
+<style>
+  :root{
+    --fundo:#1c1714;
+    --plastico:#2b2320;
+    --plastico-claro:#3a302a;
+    --creme:#f2e8d5;
+    --laranja:#e2712e;
+    --vermelho:#b8452f;
+    --texto:#ece2cf;
+    --cinza:#8d7f72;
+    --tape:#3d2c1e;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    background:var(--fundo);
+    color:var(--texto);
+    font-family:'Space Grotesk',sans-serif;
+    display:flex;flex-direction:column;
+    max-width:520px;margin:0 auto;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    overflow:hidden;
+  }
+  header{
+    padding:16px 22px 8px;
+    display:flex;align-items:baseline;justify-content:space-between;
+  }
+  header h1{
+    font-size:1rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  }
+  header h1 span{color:var(--laranja)}
+  #contador{font-size:.72rem;color:var(--cinza)}
+
+  /* ---------- Cassete ---------- */
+  #cassete-area{padding:4px 22px 0;display:flex;justify-content:center}
+  #cassete{width:100%;max-width:360px;filter:drop-shadow(0 10px 24px rgba(0,0,0,.5))}
+  .carretel{transform-box:fill-box;transform-origin:center}
+  .girando .carretel{animation:rodar 2s linear infinite}
+  @keyframes rodar{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.girando .carretel{animation:none}}
+  #rotulo-nome{font-family:'Caveat',cursive;font-size:26px;fill:#3a2c20}
+
+  #tempo{text-align:center;margin-top:8px;font-size:.75rem;color:var(--cinza);letter-spacing:.08em}
+
+  #barra{width:100%;padding:6px 30px 2px}
+  #barra input[type=range]{
+    width:100%;appearance:none;height:4px;border-radius:2px;
+    background:#3a302a;outline:none;
+  }
+  #barra input::-webkit-slider-thumb{
+    appearance:none;width:16px;height:16px;border-radius:50%;
+    background:var(--laranja);
+  }
+
+  /* ---------- Seletor de textura ---------- */
+  #modos{
+    display:flex;justify-content:center;gap:0;
+    margin:10px 30px 4px;
+    background:#241d19;border-radius:10px;padding:4px;
+  }
+  #modos button{
+    flex:1;border:none;background:none;cursor:pointer;
+    color:var(--cinza);font-family:inherit;font-size:.72rem;font-weight:600;
+    letter-spacing:.1em;text-transform:uppercase;
+    padding:9px 0;border-radius:7px;
+  }
+  #modos button.ativo{background:var(--laranja);color:#1c1714}
+  #modos button:focus-visible{outline:2px solid var(--laranja);outline-offset:2px}
+
+  /* ---------- Gravar versão ---------- */
+  #gravacao{
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    margin:8px 30px 0;flex-wrap:wrap;
+  }
+  #btn-gravar{
+    border:none;cursor:pointer;border-radius:9px;
+    background:linear-gradient(180deg,#3a302a,#2b2320);
+    border-bottom:4px solid #16110e;color:var(--texto);
+    font-family:inherit;font-size:.78rem;font-weight:600;letter-spacing:.06em;
+    padding:10px 16px;display:flex;align-items:center;gap:8px;
+  }
+  #btn-gravar:active{transform:translateY(2px);border-bottom-width:2px}
+  #btn-gravar:disabled{opacity:.5;pointer-events:none}
+  #btn-gravar:focus-visible{outline:2px solid var(--laranja);outline-offset:3px}
+  #btn-gravar .ponto{
+    width:10px;height:10px;border-radius:50%;
+    background:#c8452c;box-shadow:0 0 6px #c8452c;
+  }
+  #status-grav{font-size:.72rem;color:var(--cinza)}
+
+  /* ---------- Teclas do deck ---------- */
+  #controles{
+    display:flex;justify-content:center;gap:10px;
+    padding:12px 22px 6px;
+  }
+  .tecla{
+    border:none;cursor:pointer;color:var(--texto);
+    background:linear-gradient(180deg, #3a302a, #2b2320);
+    border-radius:9px;
+    border-bottom:4px solid #16110e;
+    width:58px;height:48px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:.72rem;
+  }
+  .tecla:active{transform:translateY(2px);border-bottom-width:2px}
+  .tecla:focus-visible{outline:2px solid var(--laranja);outline-offset:3px}
+  .tecla svg{width:22px;height:22px;fill:currentColor}
+  .tecla.pequena{width:48px;color:var(--cinza)}
+  .tecla.pequena.ativo{color:var(--laranja)}
+  #btn-tocar{width:76px;background:linear-gradient(180deg, var(--laranja), #c65e22);color:#1c1714;border-bottom-color:#7c3a13}
+  #btn-tocar svg{width:26px;height:26px}
+
+  /* ---------- Playlist ---------- */
+  #lista-area{
+    flex:1;min-height:0;margin-top:12px;
+    background:#241d19;
+    border-radius:18px 18px 0 0;
+    display:flex;flex-direction:column;
+  }
+  #lista-topo{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:16px 20px 8px;
+  }
+  #lista-topo h2{
+    font-size:.75rem;font-weight:600;color:var(--cinza);
+    letter-spacing:.14em;text-transform:uppercase;
+  }
+  #btn-add{
+    border:none;cursor:pointer;border-radius:10px;
+    background:var(--plastico-claro);color:var(--laranja);
+    padding:8px 14px;font-family:inherit;font-size:.8rem;font-weight:600;
+    display:flex;gap:6px;align-items:center;
+  }
+  #btn-add svg{width:16px;height:16px;fill:currentColor}
+  #btn-add:focus-visible{outline:2px solid var(--laranja);outline-offset:2px}
+  #lista{list-style:none;overflow-y:auto;flex:1;padding:4px 8px 20px}
+  #lista li{
+    display:flex;align-items:center;gap:12px;
+    padding:12px;border-radius:12px;cursor:pointer;
+  }
+  #lista li.tocando{background:var(--plastico-claro)}
+  #lista li .num{width:22px;text-align:center;font-size:.75rem;color:var(--cinza);flex-shrink:0}
+  #lista li.tocando .num{color:var(--laranja)}
+  #lista li .nome{
+    flex:1;font-size:.85rem;min-width:0;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  #lista li .apagar{
+    border:none;background:none;cursor:pointer;
+    width:34px;height:34px;color:var(--cinza);flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;border-radius:50%;
+  }
+  #lista li .apagar svg{width:16px;height:16px;fill:currentColor}
+  #vazio{
+    text-align:center;color:var(--cinza);font-size:.85rem;
+    padding:40px 30px;line-height:1.7;
+  }
+  #vazio strong{color:var(--laranja);font-weight:600}
+  input[type=file]{display:none}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Toca<span>·</span>Fitas</h1>
+  <div id="contador"></div>
+</header>
+
+<div id="cassete-area">
+  <svg id="cassete" viewBox="0 0 360 232" aria-hidden="true">
+    <!-- corpo plástico -->
+    <rect x="2" y="2" width="356" height="228" rx="16" fill="#2b2320" stroke="#171310" stroke-width="3"/>
+    <!-- parafusos -->
+    <circle cx="18" cy="18" r="4" fill="#171310"/>
+    <circle cx="342" cy="18" r="4" fill="#171310"/>
+    <circle cx="18" cy="214" r="4" fill="#171310"/>
+    <circle cx="342" cy="214" r="4" fill="#171310"/>
+    <!-- etiqueta creme -->
+    <rect x="22" y="16" width="316" height="128" rx="10" fill="#f2e8d5"/>
+    <!-- listras retrô -->
+    <rect x="22" y="16" width="316" height="10" rx="5" fill="#e2712e"/>
+    <rect x="22" y="28" width="316" height="6" fill="#b8452f"/>
+    <!-- linha da etiqueta e lado A -->
+    <text id="rotulo-nome" x="180" y="62" text-anchor="middle">insira uma fita…</text>
+    <text x="34" y="66" font-family="'Space Grotesk',sans-serif" font-size="13" font-weight="600" fill="#b8452f">A</text>
+    <!-- janela central -->
+    <rect x="66" y="78" width="228" height="54" rx="27" fill="#171310"/>
+    <!-- fita acumulada (raio muda com o progresso) -->
+    <circle id="fita-esq" cx="120" cy="105" r="34" fill="#3d2c1e"/>
+    <circle id="fita-dir" cx="240" cy="105" r="16" fill="#3d2c1e"/>
+    <!-- linha da fita passando -->
+    <line x1="120" y1="128" x2="240" y2="128" stroke="#3d2c1e" stroke-width="3"/>
+    <!-- carretéis dentados -->
+    <g class="carretel" id="car-esq">
+      <circle cx="120" cy="105" r="14" fill="#f2e8d5"/>
+      <g fill="#2b2320">
+        <rect x="117.5" y="93" width="5" height="7" rx="1"/>
+        <rect x="117.5" y="110" width="5" height="7" rx="1"
+              transform="rotate(60 120 105)"/>
+        <rect x="117.5" y="110" width="5" height="7" rx="1"
+              transform="rotate(-60 120 105)"/>
+        <rect x="117.5" y="110" width="5" height="7" rx="1"/>
+        <rect x="117.5" y="93" width="5" height="7" rx="1"
+              transform="rotate(60 120 105)"/>
+        <rect x="117.5" y="93" width="5" height="7" rx="1"
+              transform="rotate(-60 120 105)"/>
+      </g>
+    </g>
+    <g class="carretel" id="car-dir">
+      <circle cx="240" cy="105" r="14" fill="#f2e8d5"/>
+      <g fill="#2b2320">
+        <rect x="237.5" y="93" width="5" height="7" rx="1"/>
+        <rect x="237.5" y="110" width="5" height="7" rx="1"
+              transform="rotate(60 240 105)"/>
+        <rect x="237.5" y="110" width="5" height="7" rx="1"
+              transform="rotate(-60 240 105)"/>
+        <rect x="237.5" y="110" width="5" height="7" rx="1"/>
+        <rect x="237.5" y="93" width="5" height="7" rx="1"
+              transform="rotate(60 240 105)"/>
+        <rect x="237.5" y="93" width="5" height="7" rx="1"
+              transform="rotate(-60 240 105)"/>
+      </g>
+    </g>
+    <!-- base inferior -->
+    <text x="180" y="170" text-anchor="middle" font-family="'Space Grotesk',sans-serif"
+          font-size="11" letter-spacing="3" fill="#8d7f72">STEREO · 90 MIN</text>
+    <path d="M120 232 L132 196 h96 L240 232 Z" fill="#241d19" stroke="#171310" stroke-width="2"/>
+    <circle cx="152" cy="212" r="5" fill="#171310"/>
+    <circle cx="208" cy="212" r="5" fill="#171310"/>
+    <rect x="174" y="206" width="12" height="12" rx="2" fill="#171310"/>
+  </svg>
+</div>
+
+<div id="tempo">0:00 / 0:00</div>
+
+<div id="barra">
+  <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Posição da faixa">
+</div>
+
+<div id="modos" role="group" aria-label="Textura sonora">
+  <button data-modo="digital" class="ativo">Digital</button>
+  <button data-modo="fita">Fita K7</button>
+  <button data-modo="vinil">Vinil</button>
+</div>
+
+<div id="gravacao">
+  <button id="btn-gravar" aria-label="Gravar versão com a textura atual">
+    <span class="ponto"></span> Gravar versão
+  </button>
+  <span id="status-grav" role="status"></span>
+</div>
+
+<section id="controles">
+  <button class="tecla pequena" id="btn-aleatorio" aria-label="Modo aleatório" title="Aleatório">
+    <svg viewBox="0 0 24 24"><path d="M17 4l4 4-4 4V9h-2.2l-2 2.8-1.5-2.1L13.8 7H17V4zM3 7h4.6l8 11H21v-3l4 4-4 4v-3h-6.4l-8-11H3V7zm0 9h4.1l1.7-2.4 1.5 2.1L8.9 18H3v-2z" transform="scale(.82) translate(2.4,2.4)"/></svg>
+  </button>
+  <button class="tecla" id="btn-ant" aria-label="Faixa anterior">
+    <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM20 6v12L9.5 12z"/></svg>
+  </button>
+  <button class="tecla" id="btn-tocar" aria-label="Tocar ou pausar">
+    <svg id="ico-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+    <svg id="ico-pause" viewBox="0 0 24 24" style="display:none"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+  </button>
+  <button class="tecla" id="btn-prox" aria-label="Próxima faixa">
+    <svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM4 6v12l10.5-6z"/></svg>
+  </button>
+  <button class="tecla pequena" id="btn-repetir" aria-label="Modo de repetição" title="Repetir">
+    <svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+  </button>
+</section>
+
+<section id="lista-area">
+  <div id="lista-topo">
+    <h2>Estante de fitas</h2>
+    <button id="btn-add" aria-label="Adicionar músicas">
+      <svg viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
+      Adicionar
+    </button>
+  </div>
+  <ul id="lista"></ul>
+  <div id="vazio">
+    Sua estante está vazia.<br>
+    Toque em <strong>Adicionar</strong> para escolher músicas do celular.<br>
+    Elas ficam gravadas no app, mesmo offline.
+  </div>
+</section>
+
+<input type="file" id="arquivo" accept="audio/*,.mp3" multiple>
+<audio id="audio"></audio>
+
+<script>
+/* ================= Banco de dados (IndexedDB) ================= */
+const DB_NOME = 'toca-fitas';
+let db;
+
+function abrirDB(){
+  return new Promise((res, rej) => {
+    const req = indexedDB.open(DB_NOME, 1);
+    req.onupgradeneeded = e => {
+      e.target.result.createObjectStore('faixas', { keyPath:'id', autoIncrement:true });
+    };
+    req.onsuccess = e => { db = e.target.result; res(); };
+    req.onerror = () => rej(req.error);
+  });
+}
+function salvarFaixa(nome, blob){
+  return new Promise((res, rej) => {
+    const tx = db.transaction('faixas','readwrite');
+    tx.objectStore('faixas').add({ nome, blob });
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+  });
+}
+function lerFaixas(){
+  return new Promise((res, rej) => {
+    const req = db.transaction('faixas').objectStore('faixas').getAll();
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  });
+}
+function apagarFaixa(id){
+  return new Promise((res, rej) => {
+    const tx = db.transaction('faixas','readwrite');
+    tx.objectStore('faixas').delete(id);
+    tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+  });
+}
+
+/* ================= Estado ================= */
+let faixas = [];
+let indice = -1;
+let aleatorio = false;
+let repetir = 'nao';           // 'nao' | 'todas' | 'uma'
+let modo = 'digital';          // 'digital' | 'fita' | 'vinil'
+let urlAtual = null;
+
+const audio    = document.getElementById('audio');
+const lista    = document.getElementById('lista');
+const vazio    = document.getElementById('vazio');
+const rotulo   = document.getElementById('rotulo-nome');
+const tempoEl  = document.getElementById('tempo');
+const seek     = document.getElementById('seek');
+const cassete  = document.getElementById('cassete');
+const fitaEsq  = document.getElementById('fita-esq');
+const fitaDir  = document.getElementById('fita-dir');
+const contador = document.getElementById('contador');
+const icoPlay  = document.getElementById('ico-play');
+const icoPause = document.getElementById('ico-pause');
+const R_MIN = 16, R_MAX = 34;
+
+/* ================= Web Audio: texturas analógicas ================= */
+let ctx, srcNode, shaper, passaBaixa, passaAlta, ganhoMusica;
+let ruidoFita, ruidoVinil, ganhoFita, ganhoVinil;
+
+function criarRuidoBranco(c){
+  const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return buf;
+}
+function criarEstalos(c){
+  const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let n = 0; n < 220; n++){
+    const p = Math.floor(Math.random() * d.length);
+    const amp = (Math.random() * 0.8 + 0.2) * (Math.random() < 0.12 ? 1 : 0.35);
+    const dur = 3 + Math.floor(Math.random() * 9);
+    for (let k = 0; k < dur && p + k < d.length; k++){
+      d[p + k] += amp * (1 - k / dur) * (Math.random() * 2 - 1);
+    }
+  }
+  return buf;
+}
+function curvaSaturacao(k){
+  const n = 1024, arr = new Float32Array(n);
+  for (let i = 0; i < n; i++){
+    const x = (i / (n - 1)) * 2 - 1;
+    arr[i] = Math.tanh(k * x) / Math.tanh(k);
+  }
+  return arr;
+}
+function montarAudio(){
+  if (ctx) return;
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  srcNode = ctx.createMediaElementSource(audio);
+
+  shaper = ctx.createWaveShaper();
+  passaBaixa = ctx.createBiquadFilter(); passaBaixa.type = 'lowpass';
+  passaAlta  = ctx.createBiquadFilter(); passaAlta.type = 'highpass';
+  ganhoMusica = ctx.createGain();
+
+  srcNode.connect(shaper).connect(passaBaixa).connect(passaAlta)
+         .connect(ganhoMusica).connect(ctx.destination);
+
+  // chiado de fita
+  ruidoFita = ctx.createBufferSource();
+  ruidoFita.buffer = criarRuidoBranco(ctx);
+  ruidoFita.loop = true;
+  const filtroChiado = ctx.createBiquadFilter();
+  filtroChiado.type = 'bandpass'; filtroChiado.frequency.value = 6000; filtroChiado.Q.value = 0.4;
+  ganhoFita = ctx.createGain(); ganhoFita.gain.value = 0;
+  ruidoFita.connect(filtroChiado).connect(ganhoFita).connect(ctx.destination);
+  ruidoFita.start();
+
+  // estalos de vinil
+  ruidoVinil = ctx.createBufferSource();
+  ruidoVinil.buffer = criarEstalos(ctx);
+  ruidoVinil.loop = true;
+  ganhoVinil = ctx.createGain(); ganhoVinil.gain.value = 0;
+  ruidoVinil.connect(ganhoVinil).connect(ctx.destination);
+  ruidoVinil.start();
+
+  aplicarModo();
+}
+function aplicarModo(){
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.05;
+  if (modo === 'digital'){
+    shaper.curve = null;
+    passaBaixa.frequency.setTargetAtTime(20000, t, .05);
+    passaAlta.frequency.setTargetAtTime(10, t, .05);
+    ganhoFita.gain.setTargetAtTime(0, t, .1);
+    ganhoVinil.gain.setTargetAtTime(0, t, .1);
+    ganhoMusica.gain.setTargetAtTime(1, t, .05);
+  } else if (modo === 'fita'){
+    shaper.curve = curvaSaturacao(2.2);
+    passaBaixa.frequency.setTargetAtTime(8500, t, .05);
+    passaAlta.frequency.setTargetAtTime(70, t, .05);
+    ganhoFita.gain.setTargetAtTime(0.012, t, .2);
+    ganhoVinil.gain.setTargetAtTime(0, t, .1);
+    ganhoMusica.gain.setTargetAtTime(0.92, t, .05);
+  } else { // vinil
+    shaper.curve = curvaSaturacao(1.4);
+    passaBaixa.frequency.setTargetAtTime(13000, t, .05);
+    passaAlta.frequency.setTargetAtTime(45, t, .05);
+    ganhoFita.gain.setTargetAtTime(0.004, t, .2);
+    ganhoVinil.gain.setTargetAtTime(0.05, t, .2);
+    ganhoMusica.gain.setTargetAtTime(0.95, t, .05);
+  }
+}
+/* leve oscilação de rotação (wow & flutter) */
+(function oscilar(){
+  requestAnimationFrame(oscilar);
+  if (audio.paused) return;
+  if (modo === 'digital'){ audio.playbackRate = 1; return; }
+  const t = performance.now() / 1000;
+  const prof = modo === 'fita' ? 0.005 : 0.0018;
+  audio.playbackRate = 1
+    + prof * Math.sin(2 * Math.PI * 0.7 * t)
+    + prof * 0.45 * Math.sin(2 * Math.PI * 5.6 * t);
+})();
+
+/* ================= Interface ================= */
+function fmt(s){
+  if (!isFinite(s)) return '0:00';
+  const m = Math.floor(s / 60), r = Math.floor(s % 60);
+  return m + ':' + String(r).padStart(2, '0');
+}
+function nomeLimpo(n){ return n.replace(/\.[^.]+$/, ''); }
+
+function renderLista(){
+  lista.innerHTML = '';
+  vazio.style.display = faixas.length ? 'none' : 'block';
+  contador.textContent = faixas.length
+    ? faixas.length + (faixas.length === 1 ? ' fita' : ' fitas') : '';
+  faixas.forEach((f, i) => {
+    const li = document.createElement('li');
+    if (i === indice) li.classList.add('tocando');
+    li.innerHTML =
+      '<span class="num">' + (i === indice ? '▸' : i + 1) + '</span>' +
+      '<span class="nome"></span>' +
+      '<button class="apagar" aria-label="Remover faixa">' +
+      '<svg viewBox="0 0 24 24"><path d="M6 7h12l-1 14H7L6 7zm3-3h6l1 2H8l1-2z"/></svg></button>';
+    li.querySelector('.nome').textContent = nomeLimpo(f.nome);
+    li.addEventListener('click', () => tocar(i));
+    li.querySelector('.apagar').addEventListener('click', async e => {
+      e.stopPropagation();
+      await apagarFaixa(f.id);
+      const eraAtual = (i === indice);
+      faixas.splice(i, 1);
+      if (i < indice) indice--;
+      if (eraAtual){
+        pararAudio();
+        indice = -1;
+        rotulo.textContent = 'insira uma fita…';
+      }
+      renderLista();
+    });
+    lista.appendChild(li);
+  });
+}
+function atualizarBotaoTocar(tocando){
+  icoPlay.style.display  = tocando ? 'none' : '';
+  icoPause.style.display = tocando ? '' : 'none';
+  cassete.classList.toggle('girando', tocando);
+}
+function atualizarFita(p){
+  fitaEsq.setAttribute('r', R_MIN + (R_MAX - R_MIN) * (1 - p));
+  fitaDir.setAttribute('r', R_MIN + (R_MAX - R_MIN) * p);
+}
+function pararAudio(){
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
+  if (urlAtual){ URL.revokeObjectURL(urlAtual); urlAtual = null; }
+  atualizarBotaoTocar(false);
+  atualizarFita(0);
+  seek.value = 0;
+  tempoEl.textContent = '0:00 / 0:00';
+}
+
+/* ================= Reprodução ================= */
+function tocar(i){
+  if (i < 0 || i >= faixas.length) return;
+  montarAudio();
+  if (ctx.state === 'suspended') ctx.resume();
+  indice = i;
+  const f = faixas[i];
+  if (urlAtual) URL.revokeObjectURL(urlAtual);
+  urlAtual = URL.createObjectURL(f.blob);
+  audio.src = urlAtual;
+  audio.play();
+  const nome = nomeLimpo(f.nome);
+  rotulo.textContent = nome.length > 26 ? nome.slice(0, 25) + '…' : nome;
+  renderLista();
+  atualizarMediaSession(f);
+}
+function proxima(auto){
+  if (!faixas.length) return;
+  if (auto && repetir === 'uma'){ audio.currentTime = 0; audio.play(); return; }
+  let i;
+  if (aleatorio && faixas.length > 1){
+    do { i = Math.floor(Math.random() * faixas.length); } while (i === indice);
+  } else {
+    i = indice + 1;
+    if (i >= faixas.length){
+      if (auto && repetir === 'nao'){ atualizarBotaoTocar(false); return; }
+      i = 0;
+    }
+  }
+  tocar(i);
+}
+function anterior(){
+  if (!faixas.length) return;
+  if (audio.currentTime > 3){ audio.currentTime = 0; return; }
+  tocar((indice - 1 + faixas.length) % faixas.length);
+}
+
+/* ================= Eventos ================= */
+document.getElementById('btn-tocar').addEventListener('click', () => {
+  if (indice === -1){ if (faixas.length) tocar(0); return; }
+  montarAudio();
+  if (ctx.state === 'suspended') ctx.resume();
+  audio.paused ? audio.play() : audio.pause();
+});
+document.getElementById('btn-prox').addEventListener('click', () => proxima(false));
+document.getElementById('btn-ant').addEventListener('click', anterior);
+
+document.getElementById('btn-aleatorio').addEventListener('click', e => {
+  aleatorio = !aleatorio;
+  e.currentTarget.classList.toggle('ativo', aleatorio);
+});
+document.getElementById('btn-repetir').addEventListener('click', e => {
+  repetir = repetir === 'nao' ? 'todas' : repetir === 'todas' ? 'uma' : 'nao';
+  e.currentTarget.classList.toggle('ativo', repetir !== 'nao');
+  e.currentTarget.title = repetir === 'uma' ? 'Repetir uma' :
+                          repetir === 'todas' ? 'Repetir todas' : 'Repetir';
+});
+
+document.querySelectorAll('#modos button').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#modos button').forEach(x => x.classList.remove('ativo'));
+    b.classList.add('ativo');
+    modo = b.dataset.modo;
+    montarAudio();
+    aplicarModo();
+  });
+});
+
+audio.addEventListener('play',  () => atualizarBotaoTocar(true));
+audio.addEventListener('pause', () => atualizarBotaoTocar(false));
+audio.addEventListener('ended', () => proxima(true));
+audio.addEventListener('timeupdate', () => {
+  if (!audio.duration) return;
+  const p = audio.currentTime / audio.duration;
+  atualizarFita(p);
+  if (!seek.matches(':active')) seek.value = p * 1000;
+  tempoEl.textContent = fmt(audio.currentTime) + ' / ' + fmt(audio.duration);
+});
+seek.addEventListener('input', () => {
+  if (audio.duration) audio.currentTime = (seek.value / 1000) * audio.duration;
+});
+
+/* ================= Adicionar arquivos ================= */
+const inputArquivo = document.getElementById('arquivo');
+document.getElementById('btn-add').addEventListener('click', () => inputArquivo.click());
+inputArquivo.addEventListener('change', async () => {
+  for (const arq of inputArquivo.files){
+    await salvarFaixa(arq.name, arq);
+  }
+  inputArquivo.value = '';
+  faixas = await lerFaixas();
+  renderLista();
+});
+
+/* ================= Gravar versão com textura ================= */
+const btnGravar  = document.getElementById('btn-gravar');
+const statusGrav = document.getElementById('status-grav');
+
+btnGravar.addEventListener('click', exportarVersao);
+
+async function exportarVersao(){
+  if (indice === -1){ avisar('Escolha uma fita primeiro.'); return; }
+  if (modo === 'digital'){ avisar('Escolha a textura Fita K7 ou Vinil.'); return; }
+  btnGravar.disabled = true;
+  try{
+    const f = faixas[indice];
+    montarAudio();
+    statusGrav.textContent = 'Lendo a música…';
+    const dados = await f.blob.arrayBuffer();
+    const buf = await ctx.decodeAudioData(dados);
+
+    statusGrav.textContent = 'Aplicando textura…';
+    const off = new OfflineAudioContext(buf.numberOfChannels, buf.length, buf.sampleRate);
+    const fonte = off.createBufferSource();
+    fonte.buffer = buf;
+
+    // oscilação de rotação (wow & flutter) gravada na versão final
+    const prof = modo === 'fita' ? 0.005 : 0.0018;
+    const osc1 = off.createOscillator(); osc1.frequency.value = 0.7;
+    const g1 = off.createGain(); g1.gain.value = prof;
+    osc1.connect(g1); g1.connect(fonte.playbackRate); osc1.start();
+    const osc2 = off.createOscillator(); osc2.frequency.value = 5.6;
+    const g2 = off.createGain(); g2.gain.value = prof * 0.45;
+    osc2.connect(g2); g2.connect(fonte.playbackRate); osc2.start();
+
+    // mesma cadeia de efeitos da reprodução
+    const sh = off.createWaveShaper();
+    const pb = off.createBiquadFilter(); pb.type = 'lowpass';
+    const pa = off.createBiquadFilter(); pa.type = 'highpass';
+    const gm = off.createGain();
+    fonte.connect(sh); sh.connect(pb); pb.connect(pa); pa.connect(gm); gm.connect(off.destination);
+
+    if (modo === 'fita'){
+      sh.curve = curvaSaturacao(2.2);
+      pb.frequency.value = 8500; pa.frequency.value = 70; gm.gain.value = 0.92;
+    } else {
+      sh.curve = curvaSaturacao(1.4);
+      pb.frequency.value = 13000; pa.frequency.value = 45; gm.gain.value = 0.95;
+    }
+
+    // ruídos de fundo
+    const somaChiado = (volume) => {
+      const r = off.createBufferSource(); r.buffer = criarRuidoBranco(off); r.loop = true;
+      const fl = off.createBiquadFilter();
+      fl.type = 'bandpass'; fl.frequency.value = 6000; fl.Q.value = 0.4;
+      const gr = off.createGain(); gr.gain.value = volume;
+      r.connect(fl); fl.connect(gr); gr.connect(off.destination); r.start();
+    };
+    if (modo === 'fita'){
+      somaChiado(0.012);
+    } else {
+      somaChiado(0.004);
+      const e1 = off.createBufferSource(); e1.buffer = criarEstalos(off); e1.loop = true;
+      const ge = off.createGain(); ge.gain.value = 0.05;
+      e1.connect(ge); ge.connect(off.destination); e1.start();
+    }
+
+    fonte.start();
+    const gravado = await off.startRendering();
+
+    let blobFinal, ext;
+    if (window.lamejs){
+      statusGrav.textContent = 'Codificando MP3…';
+      blobFinal = await codificarMP3(gravado);
+      ext = 'mp3';
+    } else {
+      statusGrav.textContent = 'Sem internet para o codificador — gerando WAV…';
+      blobFinal = codificarWAV(gravado);
+      ext = 'wav';
+    }
+    const sufixo = modo === 'fita' ? ' (fita K7)' : ' (vinil)';
+    baixar(blobFinal, nomeLimpo(f.nome) + sufixo + '.' + ext);
+    avisar('Pronto! Versão salva em Downloads.');
+  }catch(err){
+    console.error(err);
+    avisar('Não foi possível gravar. Tente de novo.');
+  }finally{
+    btnGravar.disabled = false;
+  }
+}
+function avisar(msg){
+  statusGrav.textContent = msg;
+  clearTimeout(avisar._t);
+  avisar._t = setTimeout(() => statusGrav.textContent = '', 7000);
+}
+
+function codificarMP3(buf){
+  return new Promise(res => {
+    const canais = Math.min(2, buf.numberOfChannels);
+    const enc = new lamejs.Mp3Encoder(canais, buf.sampleRate, 192);
+    const paraInt16 = flut => {
+      const a = new Int16Array(flut.length);
+      for (let i = 0; i < flut.length; i++){
+        const v = Math.max(-1, Math.min(1, flut[i]));
+        a[i] = v < 0 ? v * 32768 : v * 32767;
+      }
+      return a;
+    };
+    const L = paraInt16(buf.getChannelData(0));
+    const R = canais === 2 ? paraInt16(buf.getChannelData(1)) : null;
+    const partes = [], bloco = 1152;
+    let i = 0;
+    (function passo(){
+      // codifica em lotes para não travar a tela
+      const fim = Math.min(i + bloco * 300, L.length);
+      for (; i < fim; i += bloco){
+        const l = L.subarray(i, i + bloco);
+        const m = R ? enc.encodeBuffer(l, R.subarray(i, i + bloco)) : enc.encodeBuffer(l);
+        if (m.length) partes.push(m);
+      }
+      if (i < L.length){ setTimeout(passo, 0); }
+      else {
+        const resto = enc.flush();
+        if (resto.length) partes.push(resto);
+        res(new Blob(partes, { type: 'audio/mpeg' }));
+      }
+    })();
+  });
+}
+
+function codificarWAV(buf){
+  const canais = buf.numberOfChannels, sr = buf.sampleRate, n = buf.length;
+  const bytes = 44 + n * canais * 2;
+  const ab = new ArrayBuffer(bytes), dv = new DataView(ab);
+  const txt = (p, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(p + i, s.charCodeAt(i)); };
+  txt(0, 'RIFF'); dv.setUint32(4, bytes - 8, true); txt(8, 'WAVE');
+  txt(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+  dv.setUint16(22, canais, true); dv.setUint32(24, sr, true);
+  dv.setUint32(28, sr * canais * 2, true); dv.setUint16(32, canais * 2, true);
+  dv.setUint16(34, 16, true); txt(36, 'data'); dv.setUint32(40, n * canais * 2, true);
+  let p = 44;
+  for (let i = 0; i < n; i++){
+    for (let c = 0; c < canais; c++){
+      const v = Math.max(-1, Math.min(1, buf.getChannelData(c)[i]));
+      dv.setInt16(p, v < 0 ? v * 32768 : v * 32767, true);
+      p += 2;
+    }
+  }
+  return new Blob([ab], { type: 'audio/wav' });
+}
+
+function baixar(blob, nome){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = nome;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+/* ================= Media Session (tela de bloqueio) ================= */
+function atualizarMediaSession(f){
+  if (!('mediaSession' in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: nomeLimpo(f.nome),
+    artist: 'Toca·Fitas',
+    artwork: [{ src:'icon-512.png', sizes:'512x512', type:'image/png' }]
+  });
+  navigator.mediaSession.setActionHandler('play',  () => audio.play());
+  navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+  navigator.mediaSession.setActionHandler('previoustrack', anterior);
+  navigator.mediaSession.setActionHandler('nexttrack', () => proxima(false));
+}
+
+/* ================= Inicialização ================= */
+(async function(){
+  try{
+    await abrirDB();
+    faixas = await lerFaixas();
+  }catch(e){ console.error('IndexedDB indisponível:', e); }
+  renderLista();
+  atualizarFita(0);
+  if ('serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js').catch(console.error);
+  }
+})();
+</script>
+</body>
+</html>
